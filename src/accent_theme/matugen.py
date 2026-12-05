@@ -116,7 +116,7 @@ class MatugenTokens:
             "MATUGEN_TERTIARY": tertiary,
             "MATUGEN_OUTLINE": outline,
             "MATUGEN_BG_OVER": card,
-            "MATUGEN_BG_OVER2": outline,
+            "MATUGEN_BG_OVER2": self.colors.get("surface_container_high", card),
             "MATUGEN_GREY": outline,
             "MATUGEN_ACCENT_LIGHT": primary,
             "MATUGEN_ACCENT_PRESSED": self.colors.get("secondary_container", secondary),

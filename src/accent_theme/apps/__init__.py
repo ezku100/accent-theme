@@ -39,7 +39,7 @@ def apply_app_integrations(
     hsv = rgb_to_hsv(accent)
     return (
         apply_brave(paths.brave_roots, accent_to_hex(accent)),
-        apply_equibop(paths.equibop_theme, accent_to_hex(accent)),
+        apply_equibop(paths.equibop_themes, accent_to_hex(accent)),
         apply_materialgram(
             paths.materialgram_template,
             paths.materialgram_themes,

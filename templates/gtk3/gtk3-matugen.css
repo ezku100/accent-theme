@@ -23,3 +23,20 @@
 @define-color warning_color {{colors.secondary.dark.hex}};
 @define-color borders {{colors.outline.dark.hex}};
 @define-color text_view_bg {{colors.surface_container_lowest.dark.hex}};
+
+
+/* Compatibilidad con el tema Breeze de GTK3: Breeze usa nombres con sufijo
+   _breeze y no los de libadwaita. Estas líneas hacen que la selección, el
+   foco y los botones activos sigan el acento. */
+@define-color theme_selected_bg_color_breeze {{colors.primary.dark.hex}};
+@define-color theme_selected_fg_color_breeze {{colors.on_primary.dark.hex}};
+@define-color theme_hovering_selected_bg_color_breeze {{colors.primary.dark.hex}};
+@define-color theme_unfocused_selected_bg_color_breeze alpha({{colors.primary.dark.hex}}, 0.5);
+@define-color theme_unfocused_selected_bg_color_alt_breeze {{colors.primary.dark.hex}};
+@define-color theme_unfocused_selected_fg_color_breeze {{colors.on_primary.dark.hex}};
+@define-color insensitive_selected_bg_color_breeze alpha({{colors.primary.dark.hex}}, 0.35);
+@define-color insensitive_selected_fg_color_breeze alpha({{colors.on_primary.dark.hex}}, 0.6);
+@define-color insensitive_unfocused_selected_bg_color_breeze alpha({{colors.primary.dark.hex}}, 0.35);
+@define-color insensitive_unfocused_selected_fg_color_breeze alpha({{colors.on_primary.dark.hex}}, 0.6);
+@define-color theme_button_decoration_focus_breeze {{colors.primary.dark.hex}};
+@define-color theme_button_decoration_hover_breeze {{colors.primary.dark.hex}};

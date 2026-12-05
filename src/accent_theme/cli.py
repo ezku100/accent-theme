@@ -324,9 +324,10 @@ def _app_coverage(environ: Mapping[str, str]) -> list[tuple[str, str]]:
     if not base.is_file():
         base = resolve_base(app_paths.obs_base_fallback)
     brave_installed = any(root.is_dir() for root in app_paths.brave_roots)
+    equibop_installed = any(path.is_file() for path in app_paths.equibop_themes)
     return [
         ("brave", "ok" if brave_installed else "sin instalación"),
-        ("equibop", "ok"),
+        ("equibop", "ok" if equibop_installed else "sin tema"),
         ("materialgram", "ok" if template.is_file() else "sin plantilla"),
         ("obs", "ok" if base.is_file() else "sin tema base"),
         (

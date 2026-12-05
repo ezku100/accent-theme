@@ -122,10 +122,24 @@ def render_equibop_css(accent: str) -> str:
     return "\n".join(lines)
 
 
-def apply_equibop(theme_path: Path, accent: str) -> AppResult:
-    """Escribe el tema CSS de EquiBop con los tonos del acento."""
+def apply_equibop(theme_paths: tuple[Path, ...], accent: str) -> AppResult:
+    """Escribe el tema CSS de EquiBop en todos sus destinos."""
     try:
-        atomic_write_text(theme_path, render_equibop_css(accent))
-    except (OSError, ValueError) as error:
+        content = render_equibop_css(accent)
+    except ValueError as error:
         return AppResult(app="equibop", status="failed", detail=str(error))
-    return AppResult(app="equibop", status="applied", detail=str(theme_path))
+
+    written = 0
+    errors: list[str] = []
+    for theme_path in theme_paths:
+        try:
+            atomic_write_text(theme_path, content)
+        except OSError as error:
+            errors.append(str(error))
+            continue
+        written += 1
+
+    if written == 0:
+        detail = errors[0] if errors else "sin destinos"
+        return AppResult(app="equibop", status="failed", detail=detail)
+    return AppResult(app="equibop", status="applied", detail=f"{written} destinos")

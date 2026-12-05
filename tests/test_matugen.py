@@ -56,6 +56,7 @@ def test_parse_matugen_json_preserves_optional_legacy_roles() -> None:
                 "background": "#101010",
                 "source_color": "#abcdef",
                 "surface_variant": "#202020",
+                "surface_container_high": "#303030",
             }
         )
     )
@@ -65,6 +66,7 @@ def test_parse_matugen_json_preserves_optional_legacy_roles() -> None:
     assert tokens["surface_variant"] == "#202020"
     assert tokens.app_environment()["MATUGEN_BG"] == "#101010"
     assert tokens.app_environment()["MATUGEN_CARD"] == "#202020"
+    assert tokens.app_environment()["MATUGEN_BG_OVER2"] == "#303030"
 
 
 def test_parse_matugen_json_rejects_malformed_json() -> None:

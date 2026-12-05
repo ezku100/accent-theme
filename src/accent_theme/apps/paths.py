@@ -15,7 +15,7 @@ class AppPaths:
     """Rutas que necesita cada integración de apps."""
 
     brave_roots: tuple[Path, ...]
-    equibop_theme: Path
+    equibop_themes: tuple[Path, ...]
     obs_base: Path
     obs_base_fallback: Path
     obs_themes: tuple[Path, ...]
@@ -30,6 +30,24 @@ class AppPaths:
             environ.get("XDG_CONFIG_HOME", home / ".config")
         ).expanduser()
 
+        # EquiBop puede vivir en el sistema o como Flatpak. El Flatpak no
+        # tiene acceso a ~/.config, así que su tema va a ~/.var/app.
+        equibop_root = home / ".var" / "app" / "org.equicord.equibop"
+        equibop_themes = (
+            config_home
+            / "equibop"
+            / "themes"
+            / "midnight-accent-kde.theme.css",
+        )
+        if equibop_root.is_dir():
+            equibop_themes += (
+                equibop_root
+                / "config"
+                / "equibop"
+                / "themes"
+                / "midnight-accent-kde.theme.css",
+            )
+
         return cls(
             brave_roots=(
                 config_home / "BraveSoftware" / "Brave-Browser",
@@ -41,10 +59,7 @@ class AppPaths:
                 / "BraveSoftware"
                 / "Brave-Browser",
             ),
-            equibop_theme=config_home
-            / "equibop"
-            / "themes"
-            / "midnight-accent-kde.theme.css",
+            equibop_themes=equibop_themes,
             obs_base=home
             / ".var"
             / "app"

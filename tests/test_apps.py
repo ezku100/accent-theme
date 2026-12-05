@@ -11,7 +11,11 @@ from pathlib import Path
 
 from accent_theme.accent import HSV
 from accent_theme.apps.brave import apply_brave, rgb_to_skcolor
-from accent_theme.apps.equibop import build_blue_shades, render_equibop_css
+from accent_theme.apps.equibop import (
+    apply_equibop,
+    build_blue_shades,
+    render_equibop_css,
+)
 from accent_theme.apps.materialgram import render_materialgram
 from accent_theme.apps.obs import accent_scale, apply_obs, render_obs_theme
 from accent_theme.apps.paths import AppPaths
@@ -46,6 +50,18 @@ def test_the_equibop_shades_keep_the_accent_exactly_once() -> None:
 
     assert len(shades) == 5
     assert shades[2] == (64, 0.12, 210)
+
+
+def test_equibop_writes_every_destination(tmp_path: Path) -> None:
+    """El tema llega tanto a la ruta nativa como a la del Flatpak."""
+    native = tmp_path / "native" / "midnight-accent-kde.theme.css"
+    flatpak = tmp_path / "flatpak" / "midnight-accent-kde.theme.css"
+
+    result = apply_equibop((native, flatpak), ACCENT)
+
+    assert result.status == "applied"
+    assert "--blue-3: oklch(" in native.read_text(encoding="utf-8")
+    assert native.read_text(encoding="utf-8") == flatpak.read_text(encoding="utf-8")
 
 
 def test_brave_writes_the_accent_into_the_preferences(tmp_path: Path) -> None:
@@ -119,8 +135,20 @@ def test_the_app_paths_follow_xdg(tmp_path: Path) -> None:
         }
     )
 
-    assert paths.equibop_theme.is_relative_to(tmp_path / "config")
+    assert paths.equibop_themes[0].is_relative_to(tmp_path / "config")
     assert paths.brave_roots[0].is_relative_to(tmp_path / "config")
+
+
+def test_the_app_paths_add_the_equibop_flatpak_when_installed(
+    tmp_path: Path,
+) -> None:
+    flatpak_root = tmp_path / ".var" / "app" / "org.equicord.equibop"
+    flatpak_root.mkdir(parents=True)
+
+    paths = AppPaths.from_environment({"HOME": str(tmp_path)})
+
+    assert len(paths.equibop_themes) == 2
+    assert paths.equibop_themes[1].is_relative_to(flatpak_root)
 
 
 def test_the_repository_obs_base_declares_the_accent_slots() -> None:
