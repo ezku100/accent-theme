@@ -74,29 +74,127 @@ def test_resolve_source_kind_auto_uses_kde_for_non_niri_desktop_chain() -> None:
     assert resolve_source_kind("auto", environ) == "kde"
 
 
-def test_resolve_source_kind_auto_uses_kde_without_desktop() -> None:
+def test_resolve_source_kind_auto_uses_kde_without_desktop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(resolver_module, "_runtime_source_kind", lambda _env: None)
+
     assert resolve_source_kind("auto", {}) == "kde"
 
 
-def test_resolve_source_kind_auto_uses_waywallen_when_its_config_exists(
+def test_resolve_source_kind_auto_ignores_waywallen_config_in_kde(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(resolver_module, "_runtime_source_kind", lambda _env: None)
     config = tmp_path / "config.toml"
     _ = config.write_text('[global]\nlast_wallpaper = "27"\n', encoding="utf-8")
 
-    assert resolve_source_kind("auto", {}, config) == "waywallen"
+    assert resolve_source_kind("auto", {"XDG_CURRENT_DESKTOP": "KDE"}, config) == "kde"
+    assert resolve_source_kind("auto", {"KDE_FULL_SESSION": "true"}, config) == "kde"
+    assert resolve_source_kind("auto", {}, config) == "kde"
+
+
+def test_resolve_source_kind_auto_reads_session_desktop_variables() -> None:
+    assert (
+        resolve_source_kind("auto", {"XDG_SESSION_DESKTOP": "niri"}) == "waywallen"
+    )
+    assert (
+        resolve_source_kind(
+            "auto",
+            {"DESKTOP_SESSION": "/usr/share/wayland-sessions/plasma.desktop"},
+        )
+        == "kde"
+    )
+
+
+def test_resolve_source_kind_auto_follows_niri_runtime_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        resolver_module,
+        "_runtime_source_kind",
+        lambda _env: "waywallen",
+    )
+
+    assert resolve_source_kind("auto", {}) == "waywallen"
+
+
+def test_resolve_source_kind_auto_follows_kde_runtime_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(resolver_module, "_runtime_source_kind", lambda _env: "kde")
+
+    assert resolve_source_kind("auto", {}) == "kde"
 
 
 def test_resolve_source_kind_auto_uses_kde_when_waywallen_config_is_absent(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(resolver_module, "_runtime_source_kind", lambda _env: None)
+
     assert resolve_source_kind("auto", {}, tmp_path / "missing.toml") == "kde"
+
+
+def test_runtime_source_kind_prefers_logind_desktop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(resolver_module, "_loginctl_desktop", lambda _env: "KDE")
+    monkeypatch.setattr(
+        resolver_module,
+        "_running_process_names",
+        lambda: {"niri"},
+    )
+
+    assert resolver_module._runtime_source_kind({}) == "kde"
+
+    monkeypatch.setattr(resolver_module, "_loginctl_desktop", lambda _env: "niri")
+
+    assert resolver_module._runtime_source_kind({}) == "waywallen"
+
+
+def test_runtime_source_kind_uses_processes_when_logind_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(resolver_module, "_loginctl_desktop", lambda _env: None)
+    monkeypatch.setattr(
+        resolver_module,
+        "_running_process_names",
+        lambda: {"kwin_wayland", "plasmashell"},
+    )
+
+    assert resolver_module._runtime_source_kind({}) == "kde"
+
+    monkeypatch.setattr(
+        resolver_module,
+        "_running_process_names",
+        lambda: {"niri", "waywallen-layer-shell"},
+    )
+
+    assert resolver_module._runtime_source_kind({}) == "waywallen"
+
+
+def test_runtime_source_kind_keeps_kde_when_kde_and_niri_coexist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(resolver_module, "_loginctl_desktop", lambda _env: None)
+    monkeypatch.setattr(
+        resolver_module,
+        "_running_process_names",
+        lambda: {"kwin_wayland", "niri"},
+    )
+
+    assert resolver_module._runtime_source_kind({}) == "kde"
 
 
 def test_resolve_source_auto_fails_when_the_wallpaper_config_is_broken(
     tmp_path: Path,
 ) -> None:
-    environ = {"HOME": str(tmp_path / "home")}
+    environ = {
+        "HOME": str(tmp_path / "home"),
+        "XDG_CURRENT_DESKTOP": "niri",
+    }
     paths = ThemePaths.from_environment(environ)
     paths.waywallen_config.parent.mkdir(parents=True, exist_ok=True)
     _ = paths.waywallen_config.write_text("esto = [no es toml", encoding="utf-8")

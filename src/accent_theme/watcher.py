@@ -138,8 +138,20 @@ class Watcher:
         return found
 
     def inotify_command(self) -> list[str]:
-        """Construye el comando ``inotifywait`` con los directorios vigilados."""
-        directories = [self.watch_path().parent]
+        """Construye el comando ``inotifywait`` con los directorios vigilados.
+
+        Se vigilan las dos fuentes para que un cambio de sesión (KDE ↔ niri)
+        o un evento de Waywallen en KDE no dejen el watcher sordo: cada evento
+        solo se atiende si corresponde a la fuente activa.
+        """
+        directories = [self.paths.kdeglobals.parent]
+        waywallen = self.paths.waywallen_config
+        if (
+            waywallen is not None
+            and waywallen.parent.is_dir()
+            and waywallen.parent not in directories
+        ):
+            directories.append(waywallen.parent)
         return [
             self._which("inotifywait"),
             "-m",

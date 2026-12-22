@@ -356,18 +356,35 @@ def test_kde_source_keeps_watching_kdeglobals(tmp_path: Path) -> None:
     assert watcher.watch_path() == tmp_path / "kdeglobals"
 
 
-def test_resolved_kind_prefers_the_wallpaper_when_its_config_exists(
+def test_kde_ignores_waywallen_even_when_its_config_exists(
     tmp_path: Path,
 ) -> None:
     config = write_waywallen_config(tmp_path)
     watcher = make_waywallen_watcher(
         tmp_path,
-        environ=make_environment(tmp_path),
+        environ={**make_environment(tmp_path), "KDE_FULL_SESSION": "true"},
         config=config,
     )
 
-    assert watcher.resolved_kind() == "waywallen"
-    assert watcher.watch_path() == config
+    assert watcher.resolved_kind() == "kde"
+    assert watcher.watch_path() == tmp_path / "kdeglobals"
+    assert watcher.handle_event(str(config)) == "ignored"
+
+
+def test_inotify_watches_both_sources_to_notice_session_changes(
+    tmp_path: Path,
+) -> None:
+    config = write_waywallen_config(tmp_path)
+    watcher = make_waywallen_watcher(
+        tmp_path,
+        environ={**make_environment(tmp_path), "XDG_CURRENT_DESKTOP": "KDE"},
+        config=config,
+    )
+
+    command = watcher.inotify_command()
+
+    assert str(tmp_path) in command
+    assert str(config.parent) in command
 
 
 def test_handle_event_reports_failure_when_the_wallpaper_config_is_broken(
@@ -377,7 +394,7 @@ def test_handle_event_reports_failure_when_the_wallpaper_config_is_broken(
     _ = config.write_text("esto = [no es toml", encoding="utf-8")
     watcher = make_waywallen_watcher(
         tmp_path,
-        environ=make_environment(tmp_path),
+        environ={**make_environment(tmp_path), "XDG_CURRENT_DESKTOP": "niri"},
         config=config,
     )
 
