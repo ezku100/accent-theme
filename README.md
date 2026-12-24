@@ -59,6 +59,9 @@ El instalador:
 7. Genera un backup fechado en `~/.local/share/accent-theme/backups/`.
 8. Habilita `accent-theme.service` y, si aún existe, deshabilita
    `kitty-theme-watch.service` **sin borrarlo**.
+9. Añade `@import 'accent-theme.css';` a `~/.config/gtk-3.0/gtk.css` y
+   `~/.config/gtk-4.0/gtk.css`, detrás de los demás `@import`. Tus reglas
+   propias siguen mandando.
 
 Es idempotente: puedes ejecutarlo las veces que quieras. No hace falta
 tener nada más instalado para que las catorce apps queden temadas: las que
@@ -73,7 +76,7 @@ caen a su equivalente del repo o se saltan sin fallar.
 
 Deshabilita `accent-theme.service` y elimina el wrapper y la unit. La
 configuración heredada nunca se borra; si la unidad heredada sigue presente, la
-rehabilita.
+rehabilita. En GTK quita su línea de `gtk.css` y borra `accent-theme.css`.
 
 ## Uso
 

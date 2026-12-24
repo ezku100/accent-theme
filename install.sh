@@ -19,6 +19,10 @@ INSTALL_ITEMS=(src templates templates.d systemd)
 REQUIRED_INSTALL_DEPS=(matugen python3 inotifywait flock kreadconfig6)
 REQUIRED_UNINSTALL_DEPS=(systemctl)
 APT_PACKAGES="matugen inotify-tools util-linux libkf6config-bin"
+PACMAN_PACKAGES="matugen inotify-tools util-linux kconfig python"
+OS_RELEASE="${ACCENT_THEME_OS_RELEASE:-/etc/os-release}"
+GTK_IMPORT="@import 'accent-theme.css';"
+KDE_GTK_IMPORT="@import 'colors.css';"
 
 die() {
   printf '%s: %s\n' "$PROGRAM_NAME" "$1" >&2
@@ -66,6 +70,17 @@ usage() {
   printf 'uso: %s [instalar|desinstalar]\n' "$PROGRAM_NAME" >&2
 }
 
+is_arch_family() {
+  local key value
+  [ -r "$OS_RELEASE" ] || return 1
+  while IFS='=' read -r key value; do
+    case "$key" in
+      ID | ID_LIKE) [[ " ${value//\"/} " == *" arch "* ]] && return 0 ;;
+    esac
+  done < "$OS_RELEASE"
+  return 1
+}
+
 require_dependencies() {
   local -a names=("$@")
   local missing=()
@@ -77,7 +92,11 @@ require_dependencies() {
   done
   if [ "${#missing[@]}" -gt 0 ]; then
     printf '%s: faltan dependencias: %s\n' "$PROGRAM_NAME" "${missing[*]}" >&2
-    printf '%s: instálalas con: sudo apt install %s\n' "$PROGRAM_NAME" "$APT_PACKAGES" >&2
+    if is_arch_family; then
+      printf '%s: instálalas con: sudo pacman -Syu --needed %s\n' "$PROGRAM_NAME" "$PACMAN_PACKAGES" >&2
+    else
+      printf '%s: instálalas con: sudo apt install %s\n' "$PROGRAM_NAME" "$APT_PACKAGES" >&2
+    fi
     exit 1
   fi
 }
@@ -132,6 +151,72 @@ register_base_apps() {
     PYTHONPATH="$ENGINE_DIR/src${PYTHONPATH:+:$PYTHONPATH}" \
       python3 -m accent_theme register --app "$app" --descriptor "$staging/$app.toml"
     rm -rf "$staging"
+  done
+}
+
+# Escribe un gtk.css. Puede ser de sólo lectura (Home Manager lo enlaza a
+# /nix/store): entonces se avisa y la instalación sigue.
+write_gtk_css() {
+  local css="$1" contents="$2" advice="$3"
+  if ! { printf '%s' "$contents" > "$css"; } 2>/dev/null; then
+    warn "no se pudo escribir $css; $advice: $GTK_IMPORT"
+  fi
+}
+
+# Quita de gtk.css la línea del motor; el resto del archivo no se toca.
+unlink_gtk_css() {
+  local css="$1"
+  local contents
+  [ -f "$css" ] || return 0
+  grep -qxF "$GTK_IMPORT" "$css" || return 0
+  contents="$(grep -vxF "$GTK_IMPORT" "$css" || true)"
+  write_gtk_css "$css" "${contents:+$contents
+}" "quita esta línea"
+}
+
+# El gtk.css indicado con la línea del motor detrás del último @import: gana a
+# Plasma y pierde ante lo que la persona haya escrito debajo.
+gtk_css_with_import() {
+  local line head="" tail=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ "$line" != "$GTK_IMPORT" ] || continue
+    tail+="$line"$'\n'
+    if [[ "$line" =~ ^[[:space:]]*@import ]]; then
+      head+="$tail"
+      tail=""
+    fi
+  done < "$1"
+  printf '%s%s\n%s' "$head" "$GTK_IMPORT" "$tail"
+}
+
+# Plasma (kde-gtk-config) reescribe colors.css en cada inicio de sesión, así
+# que el motor usa un archivo propio y lo importa desde gtk.css.
+link_gtk_css() {
+  local version directory css contents
+  for version in 3.0 4.0; do
+    directory="$XDG_CONFIG_HOME/gtk-$version"
+    css="$directory/gtk.css"
+    mkdir -p "$directory"
+    if [ -s "$css" ]; then
+      contents="$(gtk_css_with_import "$css")"
+    else
+      # kde-gtk-config añade su línea al final si no la encuentra: se pone ya,
+      # antes de la nuestra, junto con el archivo que importa.
+      [ -e "$directory/colors.css" ] || : > "$directory/colors.css"
+      contents="$KDE_GTK_IMPORT
+$GTK_IMPORT"
+    fi
+    [ "$contents" != "$(cat "$css" 2>/dev/null)" ] || continue
+    write_gtk_css "$css" "$contents
+" "añade esta línea tras su último @import"
+  done
+}
+
+unlink_gtk() {
+  local version
+  for version in 3.0 4.0; do
+    unlink_gtk_css "$XDG_CONFIG_HOME/gtk-$version/gtk.css"
+    rm -f "$XDG_CONFIG_HOME/gtk-$version/accent-theme.css"
   done
 }
 
@@ -195,6 +280,7 @@ install_engine() {
   note "backup de la migración: $backup"
   migrate_service
   generate_palette
+  link_gtk_css
   note "instalación completada"
 }
 
@@ -220,6 +306,7 @@ uninstall_engine() {
   rm -f "$UNIT_PATH"
   systemctl --user daemon-reload || warn "no se pudo recargar systemd --user"
   remove_base_registrations
+  unlink_gtk
   if [ -d "$ENGINE_DIR/src" ]; then
     PYTHONPATH="$ENGINE_DIR/src${PYTHONPATH:+:$PYTHONPATH}" \
       python3 -m accent_theme rebuild-config >/dev/null 2>&1 \
