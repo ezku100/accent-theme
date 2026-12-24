@@ -91,7 +91,7 @@ cd accent-theme
 ./install.sh instalar
 ```
 
-El instalador hace ocho cosas, en este orden:
+El instalador hace nueve cosas, en este orden:
 
 1. Copia el motor a `~/.local/share/accent-theme/source`.
 2. Crea el comando `~/.local/bin/accent-theme`.
@@ -104,6 +104,9 @@ El instalador hace ocho cosas, en este orden:
 7. Guarda un backup fechado en `~/.local/share/accent-theme/backups/`.
 8. Habilita `accent-theme.service` y, si todavía existe, deshabilita
    `kitty-theme-watch.service` **sin borrarlo**.
+9. Añade `@import 'accent-theme.css';` a `~/.config/gtk-3.0/gtk.css` y
+   `~/.config/gtk-4.0/gtk.css`, detrás de los demás `@import`. Tus reglas
+   propias siguen mandando.
 
 Es idempotente: puedes ejecutarlo tantas veces como quieras.
 
@@ -442,7 +445,8 @@ cd ~/Projects/accent-theme   # o donde clonaste el repo
 Deshabilita `accent-theme.service` y elimina el wrapper, la unidad y las
 plantillas registradas. La configuración heredada nunca se borra; si la
 unidad heredada (`kitty-theme-watch.service`) sigue presente, la rehabilita.
-Los ficheros de tema que ya estaban escritos en las apps no se tocan.
+Los ficheros de tema que ya estaban escritos en las apps no se tocan, salvo
+los de GTK: quita su línea de `gtk.css` y borra `accent-theme.css`.
 
 ---
 
